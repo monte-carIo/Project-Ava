@@ -28,7 +28,8 @@ def extract_knowledge_graph(
         relations_vdb: BaseVectorStorage,
         features_vdb: BaseVectorStorage,
         global_config: dict,
-        if_check: bool = True
+        if_check: bool = True,
+        description_type: str = None,
 )->Union[BaseGraphStorage]:
     
     if events_vdb.is_empty() or if_check:
@@ -36,6 +37,7 @@ def extract_knowledge_graph(
             llm=llm,
             video=global_config["video"],
             global_config=global_config,
+            description_type=description_type,
         )
     else:
         events = events_vdb.get_datas()

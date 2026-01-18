@@ -5,6 +5,7 @@ from dataset.init_dataset import init_dataset, get_video_idx
 from llms.init_model import init_model
 import argparse
 
+import time
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -13,6 +14,7 @@ if __name__ == "__main__":
     parser.add_argument("--video_id", type=int, default=-1, help="ID of the video to process")
     parser.add_argument("--question_id", type=int, help="ID of the question to process")
     parser.add_argument("--gpus", type=int, default=1, help="Number of GPUs to use")
+    parser.add_argument("--video_range", type=str, default=None, help="video_range")
     
     args = parser.parse_args()
     
@@ -30,11 +32,11 @@ if __name__ == "__main__":
             llm_model=llm,
         )
         
-        final_ca_answer = ava.generate_CA_answer(qas[args.question_id]["question"], args.question_id)
+        final_ca_answer = ava.generate_CA_answer(qas[args.question_id]["question"], args.question_id, re_process=True)
         print(final_ca_answer)
     else:
         output_folder = "./outputs"
-        json_file = f"{output_folder}/query_CA_{args.dataset}_{args.model}.json"
+        json_file = f"{output_folder}/query_CA_{args.dataset}_{args.model}_{args.video_range}.json"
         if not os.path.exists(output_folder):
             os.makedirs(output_folder)
         
@@ -49,8 +51,18 @@ if __name__ == "__main__":
         
         last_video_id = results[-1]["video_id"] if results else video_idx[0]
         last_question_id = results[-1]["question_id"] if results else -1
+
+        if args.video_range != None:
+            video_range = args.video_range.split("-")
+            start_video_id = int(video_range[0])
+            end_video_id = int(video_range[1])
+            last_question_id = -1
+            print(f"Processing videos from {start_video_id} to {end_video_id}")
+        else:
+            start_video_id = last_video_id
+            end_video_id = video_idx[1]
         
-        for video_id in range(last_video_id, video_idx[1] + 1):
+        for video_id in range(start_video_id, end_video_id + 1):
             video = dataset.get_video(video_id)
             video_info = dataset.get_video_info(video_id=video_id)
             qas = video_info["qa"]
@@ -62,14 +74,17 @@ if __name__ == "__main__":
                     llm_model=llm,
                 )
                 
-                final_ca_answer = ava.generate_CA_answer(qas[question_id]["question"], question_id)
+                start_time = time.time()
+                final_ca_answer = ava.generate_CA_answer(qas[question_id]["question"], question_id, re_process=True)
+                print(f"Time taken: {time.time() - start_time} seconds")
                 
                 results.append({
                     "video_id": video_id,
                     "question_id": question_id,
                     "question": qas[question_id]["question"],
                     "answer": qas[question_id]["answer"],
-                    "response": final_ca_answer
+                    "response": final_ca_answer,
+                    "time_processed": time.time() - start_time
                 })
                 
                 with open(json_file, "w") as f:

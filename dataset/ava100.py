@@ -39,6 +39,7 @@ class AVA100(Dataset):
         video_idx = (video_id-1) % 2
         video_info = self.video_infos_list[video_list_idx][video_idx]
         video_info["video_path"] = os.path.join(self.videos_path, f'{video_info["video_key"]}.mp4')
+        print("Video key: ", video_info["video_key"])
         
         qas = video_info["qa"]
         for qa in qas:

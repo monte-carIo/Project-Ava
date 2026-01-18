@@ -135,7 +135,7 @@ class AVA:
             meta_fields={"id", "frame_dir", "event"},
         )
 
-    def construct(self):
+    def construct(self, description_type: str = None):
         """
         construct from the video directory
         """
@@ -151,6 +151,7 @@ class AVA:
                 relations_vdb=self.relations_vdb,
                 features_vdb=self.features_vdb,
                 global_config=self.global_config,
+                description_type=description_type,
             )
         finally:
             self._insert_done()
@@ -188,14 +189,14 @@ class AVA:
         finally:
             pass
     
-    def generate_SA_answer(self, query: str, question_id: int):
+    def generate_SA_answer(self, query: str, question_id: int, re_process: bool = False):
         question_folder = os.path.join(self.video.work_dir, "questions")
         tree_information_file = os.path.join(question_folder, f"{question_id}", "tree_information.json")
         with open(tree_information_file, "r") as f:
             tree_information = json.load(f)
             
         # generate self-consistency result
-        if os.path.exists(os.path.join(question_folder, f"{question_id}", "SA_self_consistency_result.json")):
+        if not re_process and os.path.exists(os.path.join(question_folder, f"{question_id}", "SA_self_consistency_result.json")):
             with open(os.path.join(question_folder, f"{question_id}", "SA_self_consistency_result.json"), "r") as f:
                 cleaned_self_consistency_results = json.load(f)
         else:
@@ -230,7 +231,7 @@ class AVA:
 
         return final_sa_answer
     
-    def generate_CA_answer(self, query: str, question_id: int):
+    def generate_CA_answer(self, query: str, question_id: int, re_process: bool = False):
         question_folder = os.path.join(self.video.work_dir, "questions")
         SA_score_result_file = os.path.join(question_folder, f"{question_id}", "sorted_SA_score_result.json")
         assert os.path.exists(SA_score_result_file), "SA score result file does not exist, please generate SA answer first!"
@@ -239,7 +240,7 @@ class AVA:
             SA_score_result = json.load(f)
         
         # generate self-consistency result
-        if os.path.exists(os.path.join(question_folder, f"{question_id}", "CA_self_consistency_result.json")):
+        if not re_process and os.path.exists(os.path.join(question_folder, f"{question_id}", "CA_self_consistency_result.json")):
             with open(os.path.join(question_folder, f"{question_id}", "CA_self_consistency_result.json"), "r") as f:
                 ca_self_consistency_result = json.load(f)
         else:

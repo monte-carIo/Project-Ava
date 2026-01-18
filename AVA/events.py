@@ -41,7 +41,8 @@ def batch_generate_descriptions(
     file_path: str,
     batch_size: int,
     global_config: dict,
-    max_retries: int = 5
+    max_retries: int = 5,
+    description_type: str = None,
 ):
     """
     batch generate dense descriptions for each chunk
@@ -68,8 +69,17 @@ def batch_generate_descriptions(
         for duration in batch_timestamps:
             num_frames = global_config["video_chunk_num_frames"]
             frames, _, _ = video.get_frames_by_num(num_frames=num_frames, duration=duration)
+            prompt = PROMPTS["generate_description"]
+            if description_type is not None and description_type == "ego":
+                prompt = PROMPTS["generate_description_ego"]
+            elif description_type is not None and description_type == "citytour":
+                prompt = PROMPTS["generate_description_citytour"]
+            elif description_type is not None and description_type == "wildlife":
+                prompt = PROMPTS["generate_description_wildlife"]
+            elif description_type is not None and description_type == "traffic":
+                prompt = PROMPTS["generate_description_traffic"]
             inputs = {
-                "text": PROMPTS["generate_description"],
+                "text": prompt,
                 "video": frames,
             }
             batch_inputs.append(inputs)
@@ -107,7 +117,8 @@ def semantic_chunking(
     reprocess: bool = False,
     window_size: int = 8,
     max_retries: int = 5,
-    batch_size: int = 64,
+    batch_size: int = 1,
+    description_type: str = None,
 ):
     source_file = os.path.join(file_path, "events.json")
     scores_file = os.path.join(file_path, "scores.json")
@@ -137,7 +148,7 @@ def semantic_chunking(
         for j in range(i+1, min(i + 1 + window_size, len(unmerged_descriptions))):
             description_list1.append(unmerged_descriptions[i])
             description_list2.append(unmerged_descriptions[j])
-    _, recall, _ = scorer.score(description_list1, description_list2)
+    _, recall, _ = scorer.score(description_list1, description_list2, batch_size=batch_size)
     recall = recall.tolist()
     
     scores_metric = [[0.0] * len(unmerged_descriptions) for _ in range(len(unmerged_descriptions))]
@@ -175,17 +186,26 @@ def semantic_chunking(
             continue
         else:
             summary_indices.append(i)
-            prompt = PROMPTS["summarize_descriptions"].format(
-                inputs=[descriptions[j] for j in range(partition[0], partition[1])]
-            )
+            if description_type is not None and description_type == "wildlife":
+                prompt = PROMPTS["summarize_description_wildlife"].format(
+                    inputs=[descriptions[j] for j in range(partition[0], partition[1])]
+                )
+            elif description_type is not None and description_type == "traffic":
+                prompt = PROMPTS["summarize_description_traffic"].format(
+                    inputs=[descriptions[j] for j in range(partition[0], partition[1])]
+                )
+            else:
+                prompt = PROMPTS["summarize_descriptions"].format(
+                    inputs=[descriptions[j] for j in range(partition[0], partition[1])]
+                )
             batch_inputs.append({"text": prompt})
-    
-    for i in range(max_retries):
-        batch_summaries = llm.batch_generate_response(batch_inputs, max_new_tokens=1024, temperature=0.5, max_batch_size=batch_size)
-        if batch_summaries:
-            break
-        else:
-            print(f"Attempt {i} failed. Retrying...")
+    if len(batch_inputs) > 0:
+        for i in range(max_retries):
+            batch_summaries = llm.batch_generate_response(batch_inputs, max_new_tokens=1024, temperature=0.5, max_batch_size=batch_size)
+            if batch_summaries:
+                break
+            else:
+                print(f"Attempt {i} failed. Retrying...")
     
     for i in range(len(partitions)):
         partition = partitions[i]
@@ -234,6 +254,7 @@ def extract_events(
     llm:BaseVideoModel,
     video:VideoRepresentation,
     global_config:dict,
+    description_type: str = None,
 ):
     # step 1: get small chunk durations
     chunk_durations = get_chunk_timestamp(
@@ -261,6 +282,7 @@ def extract_events(
         file_path=file_path,
         batch_size=64,
         global_config=global_config,  
+        description_type=description_type,
     )
     
     # step 3: merge descriptions to events
@@ -271,6 +293,8 @@ def extract_events(
         chunk_durations=chunk_durations,
         file_path=file_path,
         global_config=global_config,
+        description_type=description_type,
+        threshold=2.0,
     )
     
     return events

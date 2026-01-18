@@ -16,6 +16,10 @@ class VideoRepresentation:
             self.extract_frames()
         else:
             self.config = json.load(open(os.path.join(work_dir, "config.json")))
+            try:
+                self.config["fps"] = int(self.config["fps"])
+            except:
+                self.extract_frames()
     
     def extract_frames(self):
         config = read_video_frames(self.video_source_path, self.frames_dir)
